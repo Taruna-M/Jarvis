@@ -1,0 +1,65 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/items/{itemId} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+
+      allow create: if request.auth != null
+        && request.auth.uid == uid
+        && isValidCapturedItem(request.resource.data);
+
+      allow update: if request.auth != null
+        && request.auth.uid == uid
+        && isValidCapturedItem(request.resource.data);
+
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
+
+function isValidCapturedItem(data) {
+  return data.keys().hasAll([
+      'workspace',
+      'title',
+      'category',
+      'summary',
+      'extractedItems',
+      'suggestedNextAction',
+      'inferenceSource',
+      'inputType',
+      'createdAt'
+    ])
+    && data.keys().hasOnly([
+      'workspace',
+      'title',
+      'category',
+      'summary',
+      'extractedItems',
+      'suggestedNextAction',
+      'inferenceSource',
+      'inputType',
+      'createdAt',
+      'imageDimensions',
+      'designElements',
+      'storagePath',
+      'imageUrl'
+    ])
+    && data.workspace in ['dev-context', 'life-inbox', 'real-life-design']
+    && data.title is string && data.title.size() > 0 && data.title.size() <= 300
+    && data.category is string && data.category.size() > 0 && data.category.size() <= 100
+    && data.summary is string && data.summary.size() <= 5000
+    && data.extractedItems is list && data.extractedItems.size() <= 50
+    && data.suggestedNextAction is string && data.suggestedNextAction.size() <= 1000
+    && data.inferenceSource in ['on_device', 'in_cloud', 'unknown']
+    && data.inputType in ['text', 'image']
+    && data.createdAt == request.time
+    && (!('imageDimensions' in data) || data.imageDimensions is map)
+    && (!('designElements' in data) || (data.designElements is list && data.designElements.size() <= 50))
+    && (!('storagePath' in data) || (data.storagePath is string && data.storagePath.size() <= 500))
+    && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 2000));
+}
